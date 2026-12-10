@@ -494,12 +494,12 @@ export default function Home() {
           </button>
         </nav>
         <button
-          aria-label="Invite a human"
+          aria-label="Invite a friend"
           className="share"
           onClick={() => setShare(true)}
         >
           <Share2 size={17} />
-          <span>Invite a human</span>
+          <span>Invite a friend</span>
         </button>
       </header>
       <section className="intro">
@@ -520,11 +520,6 @@ export default function Home() {
         <span className="intro-star" aria-hidden="true">
           ✧
         </span>
-        <span className="hand-note">
-          made by you,
-          <br />
-          not a prompt <span>↙</span>
-        </span>
       </section>
       {error && (
         <div className="error" role="alert">
@@ -537,10 +532,6 @@ export default function Home() {
       {tab === "studio" ? (
         <>
           <section className="studio-head">
-            <div className="room-label">
-              <span className={connected ? "live-dot" : "offline-dot"} />
-              {connected ? "THE LIVE CANVAS" : "CONNECTING TO THE STUDIO"}
-            </div>
             <div className="turn-heading">
               <div
                 className={"timer " + (remaining <= 5 && turn ? "urgent" : "")}
@@ -575,9 +566,6 @@ export default function Home() {
                 </span>
               </div>
             </div>
-            <span className="paper-label">
-              100% human. beautifully imperfect.
-            </span>
           </section>
           <div className="workspace">
             <aside
@@ -757,11 +745,6 @@ export default function Home() {
                   <path d="M2 8 Q85 1 195 6" />
                 </svg>
               </div>
-              <p>
-                Good things come to those
-                <br />
-                who doodle.
-              </p>
               <ol>
                 {waiting.slice(0, 5).map((q, i) => (
                   <li key={q.id} className={q.viewer_id === uid ? "you" : ""}>
@@ -785,19 +768,7 @@ export default function Home() {
                   </li>
                 ))}
               </ol>
-              {!waiting.length && (
-                <div className="line-empty">
-                  No elbows to bump.
-                  <br />
-                  Be the first in line! <span>〰</span>
-                </div>
-              )}
               {waiting.length > 5 && <p>+ {waiting.length - 5} more humans</p>}
-              <div className="line-foot">
-                <span>↳</span> 15 seconds of fame.
-                <br />
-                Zero pressure.
-              </div>
             </aside>
           </div>
           <section className="action-row">
@@ -1012,7 +983,7 @@ export default function Home() {
             className="modal share-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Invite a human"
+            aria-label="Invite a friend"
           >
             <button
               className="close"
