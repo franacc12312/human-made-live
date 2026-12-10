@@ -85,17 +85,16 @@ header {
   position: relative;
   transform: rotate(-4deg);
 }
-.logo-flower {
-  font-size: 62px;
-  color: #e5553d;
+.logo-mark {
+  display: flex;
+  flex-shrink: 0;
+  color: #df543e;
   animation: boil 1s steps(2) infinite;
 }
-.logo-dot {
-  font-family: "Patrick Hand";
-  font-size: 13px;
-  position: absolute;
-  top: 3px;
-  right: -15px;
+.logo-hand {
+  width: 46px;
+  height: 54px;
+  transform: rotate(-12deg);
 }
 nav {
   display: flex;
@@ -1007,12 +1006,9 @@ footer > span:last-child > span {
     font-size: 25px;
     gap: 6px;
   }
-  .logo-flower {
-    font-size: 43px;
-  }
-  .logo-dot {
-    font-size: 10px;
-    right: -11px;
+  .logo-hand {
+    width: 34px;
+    height: 40px;
   }
   nav {
     gap: 16px;

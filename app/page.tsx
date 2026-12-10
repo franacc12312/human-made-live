@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getStroke } from "perfect-freehand";
 import {
+  Hand,
   Heart,
   Share2,
   Eraser,
@@ -472,11 +473,13 @@ export default function Home() {
       </svg>
       <header>
         <a className="logo" href="/" aria-label="Human Made home">
-          <span className="logo-flower">✳</span>
+          <span className="logo-mark" aria-hidden="true">
+            <Hand className="logo-hand" strokeWidth={1.5} />
+          </span>
           <span>
             Human
             <br />
-            Made<span className="logo-dot">®</span>
+            Made
           </span>
         </a>
         <nav>
