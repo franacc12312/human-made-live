@@ -23,6 +23,8 @@ The Wall threshold is `public.settings.wall_threshold` (default 10), mirrored by
 
 `npm run typecheck` and `npm run build`.
 
+`npm run test:unit` verifies queue synchronization under slow and out-of-order responses without connecting to Supabase. `npm run test:ready` verifies confirmation acknowledgements, duplicate clicks, ownership, and expired checks against an idle test room, then removes its temporary data.
+
 ## Deployment
 
 - Live app: https://human-made-live.vercel.app

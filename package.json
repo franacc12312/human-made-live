@@ -8,6 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/verify-room.mjs && node scripts/verify-wall.mjs",
+    "test:unit": "node --experimental-strip-types --test scripts/response-order.test.mjs",
+    "test:ready": "node scripts/verify-ready.mjs",
     "format": "prettier --write app lib scripts next.config.ts"
   },
   "keywords": [],

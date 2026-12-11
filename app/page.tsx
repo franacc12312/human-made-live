@@ -24,6 +24,7 @@ import {
   type Artwork,
 } from "@/lib/room";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { createResponseOrder } from "@/lib/response-order";
 const W = 1000,
   H = 680;
 function outline(points: number[][], size: number) {
@@ -55,6 +56,11 @@ export default function Home() {
     [error, setError] = useState(""),
     [connected, setConnected] = useState(false),
     [joining, setJoining] = useState(false),
+    [confirmingReady, setConfirmingReady] = useState(false),
+    [readyError, setReadyError] = useState<{
+      turnId: string;
+      message: string;
+    } | null>(null),
     [showJoin, setShowJoin] = useState(false),
     [share, setShare] = useState(false),
     [tab, setTab] = useState("studio"),
@@ -80,7 +86,8 @@ export default function Home() {
     } | null>(null),
     svg = useRef<SVGSVGElement>(null),
     seenDone = useRef(new Set<string>()),
-    refreshGeneration = useRef(0),
+    responseOrder = useRef(createResponseOrder()),
+    readyRequest = useRef(false),
     clearEpoch = useRef(0),
     recovering = useRef(false);
   const mine = queue.find((q) => q.viewer_id === uid),
@@ -91,7 +98,8 @@ export default function Home() {
           Math.ceil((Date.parse(turn.turn_started_at!) + 15000 - now) / 1000),
         )
       : 15,
-    ready = mine?.status === "ready_check",
+    ready = mine?.status === "ready_check" || mine?.status === "ready",
+    readyConfirmed = mine?.status === "ready",
     readySeconds = mine?.ready_started_at
       ? Math.max(
           0,
@@ -129,14 +137,14 @@ export default function Home() {
   }, []);
   const refresh = useCallback(
     async (resync = false) => {
-      const generation = ++refreshGeneration.current;
+      const generation = responseOrder.current.begin();
       const { data, error: e } = await supabase
         .from("queue")
         .select("*")
         .in("status", ["waiting", "ready_check", "ready", "drawing"])
         .order("joined_at")
         .order("id");
-      if (generation !== refreshGeneration.current) return;
+      if (!responseOrder.current.accept(generation)) return;
       if (e) {
         setError(e.message);
         return;
@@ -189,7 +197,7 @@ export default function Home() {
   }, []);
   useEffect(() => {
     let cancelled = false;
-    let timer: ReturnType<typeof setInterval>;
+    let timer: ReturnType<typeof setTimeout>;
     let ch: RealtimeChannel;
     let reactionChannel: RealtimeChannel;
     let recoveryTimer: ReturnType<typeof setInterval>;
@@ -297,12 +305,20 @@ export default function Home() {
             }
           });
         // Polling is a recovery path; Postgres owns every transition and deadline.
-        timer = setInterval(() => {
-          supabase.rpc("advance_turn").then(({ error: e }) => {
+        const poll = async () => {
+          try {
+            const { error: e } = await supabase.rpc("advance_turn");
+            if (cancelled) return;
             if (e) setError(e.message);
-          });
-          refresh();
-        }, 700);
+            await refresh();
+          } catch {
+            if (!cancelled)
+              setError("Studio connection interrupted. Reconnecting…");
+          } finally {
+            if (!cancelled) timer = setTimeout(poll, 700);
+          }
+        };
+        timer = setTimeout(poll, 700);
         const recover = async () => {
           if (recovering.current || cancelled) return;
           recovering.current = true;
@@ -356,7 +372,7 @@ export default function Home() {
     init();
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      clearTimeout(timer);
       clearInterval(recoveryTimer);
       if (ch) supabase.removeChannel(ch);
       if (reactionChannel) supabase.removeChannel(reactionChannel);
@@ -448,6 +464,56 @@ export default function Home() {
       .insert({ turn_id: turn.id, viewer_id: uid });
     if (e) setError(e.message);
     else await loadLikes(turn.id);
+  }
+  async function confirmReady() {
+    if (!mine || mine.status !== "ready_check" || readyRequest.current) return;
+    const turnId = mine.id;
+    readyRequest.current = true;
+    setConfirmingReady(true);
+    setReadyError(null);
+    try {
+      const { data, error: confirmationError } = await supabase.rpc(
+        "confirm_ready",
+        {
+          p_turn: turnId,
+        },
+      );
+      if (confirmationError) throw confirmationError;
+      if (!data?.outcome) throw new Error("Missing confirmation");
+      // Apply the acknowledged server row immediately; an older poll must not
+      // put the button back into an unconfirmed state.
+      responseOrder.current.invalidate();
+      const confirmedTurn = data.turn as Turn | null;
+      if (confirmedTurn) {
+        setQueue((rows) =>
+          rows.flatMap((row) =>
+            row.id !== turnId
+              ? [row]
+              : ["done", "skipped"].includes(confirmedTurn.status)
+                ? []
+                : [confirmedTurn],
+          ),
+        );
+      }
+      if (data.outcome === "expired" || data.outcome === "not_found") {
+        setNotice("The ready check expired. Get in line to try again.");
+        setTimeout(() => setNotice(""), 5000);
+      } else if (data.outcome === "not_ready") {
+        setReadyError({
+          turnId,
+          message: "Your ready check hasn’t started yet. Please try again.",
+        });
+      }
+      await refresh();
+    } catch {
+      setReadyError({
+        turnId,
+        message: "Couldn’t confirm. Tap again to retry.",
+      });
+    } finally {
+      readyRequest.current = false;
+      setConfirmingReady(false);
+    }
   }
   const waiting = queue.filter((q) => q.status !== "drawing"),
     position = waiting.findIndex((q) => q.viewer_id === uid),
@@ -956,27 +1022,43 @@ export default function Home() {
             <span className="eyebrow">YOUR MOMENT IS ALMOST HERE</span>
             <div className="ready-number">{readySeconds}</div>
             <h2>
-              You’re up in {readySeconds}!<br />
-              Are you here?
+              {readyConfirmed ? (
+                "You’re in!"
+              ) : (
+                <>
+                  You’re up in {readySeconds}!<br />
+                  Are you here?
+                </>
+              )}
             </h2>
             <p>
-              One deep breath. One blank canvas.
+              {readyConfirmed
+                ? "Your canvas is coming up."
+                : "One deep breath. One blank canvas."}
               <br />
               Show us what’s in your head.
             </p>
             <button
               className="join-button"
-              onClick={async () => {
-                const { error: e } = await supabase.rpc("advance_turn", {
-                  p_ready: mine.id,
-                });
-                if (e) setError(e.message);
-                await refresh();
-              }}
+              disabled={confirmingReady || readyConfirmed}
+              aria-busy={confirmingReady}
+              onClick={confirmReady}
             >
-              I’m here! <Check size={24} />
+              {readyConfirmed
+                ? "Confirmed"
+                : confirmingReady
+                  ? "Confirming…"
+                  : "I’m here!"}{" "}
+              <Check size={24} />
             </button>
-            <small>Tap before time runs out to keep your turn.</small>
+            {readyError?.turnId === mine?.id && (
+              <p role="alert">{readyError?.message}</p>
+            )}
+            <small aria-live="polite">
+              {readyConfirmed
+                ? "You’re ready. Your turn will start automatically."
+                : "Tap before time runs out to keep your turn."}
+            </small>
           </section>
         </div>
       )}
